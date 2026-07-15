@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Draw the Order</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #F2F4F5;
+    --panel: #FFFFFF;
+    --ink: #191C1F;
+    --ink-soft: #676F78;
+    --ink-faint: #A8AEB4;
+    --line: #DCE0E3;
+    --accent: #B3261E;
+    --accent-soft: rgba(179,38,30,0.07);
+    --accent-line: rgba(179,38,30,0.35);
+    --radius: 5px;
+    --flip-ms: 90ms;
+    --settle-ms: 550ms;
+  }
+  @media (prefers-reduced-motion: reduce){
+    :root{ --flip-ms: 1ms; --settle-ms: 1ms; }
+  }
+
+  *{ box-sizing: border-box; }
+  html,body{ height:100%; }
+  body{
+    margin:0;
+    min-height:100vh;
+    background:
+      repeating-linear-gradient(
+        to bottom,
+        rgba(25,28,31,0.025) 0px,
+        rgba(25,28,31,0.025) 1px,
+        transparent 1px,
+        transparent 33px
+      ),
+      var(--bg);
+    color: var(--ink);
+    font-family: 'IBM Plex Sans', sans-serif;
+  }
+
+  #app{ max-width: 720px; margin: 0 auto; padding: 56px 20px 90px; }
+
+  .eyebrow{
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 12px;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    text-align:center;
+    margin: 0 0 14px;
+  }
+  .eyebrow .dot{ color: var(--accent); }
+
+  h1{
+    font-family:'IBM Plex Sans', sans-serif;
+    font-weight: 600;
+    font-size: clamp(28px, 4.4vw, 38px);
+    text-align:center;
+    margin: 0 0 10px;
+    letter-spacing: -0.01em;
+  }
+  .subtitle{
+    text-align:center;
+    color: var(--ink-soft);
+    font-size: 16px;
+    margin: 0 0 40px;
+    line-height: 1.5;
+  }
+
+  .screen{ display:none; }
+  .screen.active{ display:block; }
+
+  .card{
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 36px clamp(20px, 5vw, 44px);
+  }
+
+  .field{ margin-bottom: 22px; }
+  .field-row{ display:flex; gap:16px; margin-bottom:22px; }
+  .field-row .field{ flex:1; margin-bottom:0; }
+
+  label{
+    display:block;
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin-bottom: 8px;
+  }
+  label .hint{
+    font-family:'IBM Plex Sans', sans-serif;
+    text-transform:none;
+    letter-spacing:0;
+    color: var(--ink-faint);
+    font-size: 13px;
+    font-weight:400;
+  }
+
+  input[type=number], input[type=text]{
+    width:100%;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    color: var(--ink);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 16px;
+    padding: 11px 12px;
+    outline:none;
+    transition: border-color .15s;
+  }
+  input::placeholder{ color: var(--ink-faint); }
+  input:focus-visible{
+    border-color: var(--ink);
+    box-shadow: 0 0 0 3px rgba(25,28,31,0.08);
+  }
+
+  .pool-count{
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 13px;
+    color: var(--ink-faint);
+    margin: -6px 0 26px;
+  }
+  .pool-count.ready{ color: var(--ink-soft); }
+  .pool-count.bad{ color: var(--accent); }
+
+  .mode-row{ display:flex; align-items:center; gap: 14px; flex-wrap: wrap; margin-bottom: 6px; }
+
+  .segmented{
+    display:inline-flex;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    overflow:hidden;
+  }
+  .segment{
+    background: var(--panel);
+    border:none;
+    padding: 10px 16px;
+    font-family:'IBM Plex Sans', sans-serif;
+    font-size: 14px;
+    color: var(--ink-soft);
+    cursor:pointer;
+    border-right: 1px solid var(--line);
+  }
+  .segment:last-child{ border-right:none; }
+  .segment.active{ background: var(--ink); color:#fff; }
+
+  .batch-inline{
+    display:flex;
+    align-items:center;
+    gap: 8px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 14px;
+    color: var(--ink-soft);
+  }
+  .batch-inline input{ width: 64px; padding: 8px 8px; text-align:center; }
+
+  .mode-help{
+    font-size: 13px;
+    color: var(--ink-faint);
+    margin: 0 0 28px;
+  }
+
+  .error{
+    color: var(--accent);
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 13px;
+    margin: -8px 0 20px;
+  }
+
+  .btn{
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 13px;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    cursor:pointer;
+    border-radius: 4px;
+    transition: background .15s, color .15s, border-color .15s, opacity .15s;
+  }
+  .btn-primary{
+    display:block;
+    width:100%;
+    background: var(--ink);
+    color: #fff;
+    border: 1px solid var(--ink);
+    padding: 14px 20px;
+  }
+  .btn-primary:hover:not(:disabled){ background: var(--accent); border-color: var(--accent); }
+  .btn-primary:disabled{ opacity: .4; cursor:default; }
+
+  .btn-ghost{
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--ink-soft);
+    padding: 8px 14px;
+  }
+  .btn-ghost:hover{ border-color: var(--ink); color: var(--ink); }
+
+  .top-row{ display:flex; justify-content:space-between; align-items:center; margin-bottom: 30px; }
+
+  /* Split-flap ticket */
+  .ticket{
+    text-align:center;
+    margin: 0 auto 30px;
+  }
+  .ticket-label{
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    margin-bottom: 14px;
+  }
+  .flap-row{
+    display:flex;
+    justify-content:center;
+    gap: 6px;
+    perspective: 400px;
+  }
+  .tile{
+    position:relative;
+    width: 46px;
+    height: 64px;
+    background: var(--ink);
+    border-radius: 4px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    overflow:hidden;
+  }
+  .tile::after{
+    content:'';
+    position:absolute;
+    left:0; right:0; top:calc(50% - 0.5px);
+    height:1px;
+    background: rgba(255,255,255,0.14);
+  }
+  .tile .digit{
+    font-family:'IBM Plex Mono', monospace;
+    font-weight: 600;
+    font-size: 30px;
+    color: #fff;
+    line-height:1;
+  }
+  .tile.flip .digit{ animation: flipDigit var(--flip-ms) ease; }
+  @keyframes flipDigit{
+    0%{ transform: rotateX(-90deg); opacity:.3; }
+    100%{ transform: rotateX(0deg); opacity:1; }
+  }
+  .ticket-sub{
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 13px;
+    color: var(--ink-faint);
+    margin-top: 14px;
+    min-height: 16px;
+  }
+
+  #drawBtn{ max-width: 320px; margin: 0 auto; }
+
+  .progress-wrap{ max-width: 320px; margin: 18px auto 40px; }
+  .progress-track{
+    height: 3px;
+    background: var(--line);
+    border-radius: 2px;
+    overflow:hidden;
+    margin-bottom: 8px;
+  }
+  .progress-fill{
+    height:100%;
+    background: var(--ink);
+    width: 0%;
+    transition: width .4s ease;
+  }
+  .progress-label{
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 12px;
+    color: var(--ink-faint);
+    text-align:center;
+  }
+
+  .order-heading{
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 12px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    text-align:center;
+    margin: 0 0 18px;
+    border-top: 1px solid var(--line);
+    padding-top: 26px;
+  }
+
+  .slot-grid{
+    display:grid;
+    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+    gap: 8px;
+  }
+  .slot{
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 10px 6px 9px;
+    text-align:center;
+  }
+  .slot-pos{
+    display:block;
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--ink-faint);
+    margin-bottom: 4px;
+  }
+  .slot-number{
+    display:block;
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 17px;
+    color: var(--ink-faint);
+  }
+  .slot-number.empty::before{ content: "—"; }
+  .slot.revealed{
+    border-color: var(--accent-line);
+    background: var(--accent-soft);
+    animation: slotIn var(--settle-ms) ease;
+  }
+  .slot.revealed .slot-number{ color: var(--ink); font-weight:600; }
+  @keyframes slotIn{
+    0%{ opacity:0; transform: translateY(4px); }
+    100%{ opacity:1; transform: translateY(0); }
+  }
+
+  .complete-panel{
+    text-align:center;
+    margin-top: 34px;
+    padding-top: 26px;
+    border-top: 1px solid var(--line);
+  }
+  .complete-panel p{
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 14px;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--ink);
+    margin: 0 0 16px;
+  }
+  .complete-actions{ display:flex; gap: 10px; justify-content:center; flex-wrap: wrap; }
+
+  .toast{
+    position: fixed;
+    bottom: 26px; left:50%;
+    transform: translateX(-50%) translateY(10px);
+    background: var(--ink);
+    color: #fff;
+    font-family:'IBM Plex Mono', monospace;
+    font-size: 12px;
+    letter-spacing:.04em;
+    padding: 10px 16px;
+    border-radius: 4px;
+    opacity:0;
+    pointer-events:none;
+    transition: opacity .25s, transform .25s;
+    z-index: 10;
+  }
+  .toast.show{ opacity:1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 480px){
+    .tile{ width: 38px; height:54px; }
+    .tile .digit{ font-size: 24px; }
+    .field-row{ flex-direction:column; gap:16px; }
+    .mode-row{ flex-direction:column; align-items:flex-start; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- SETUP SCREEN -->
+  <section id="setup-screen" class="screen active">
+    <p class="eyebrow">Roll number draw <span class="dot">·</span> seminar order</p>
+    <h1>Draw the order</h1>
+    <p class="subtitle">A fair, random order for seminar presentations.</p>
+
+    <div class="card">
+      <div class="field-row">
+        <div class="field">
+          <label for="rollFrom">Roll number — from</label>
+          <input type="number" id="rollFrom" placeholder="1" inputmode="numeric">
+        </div>
+        <div class="field">
+          <label for="rollTo">to</label>
+          <input type="number" id="rollTo" placeholder="60" inputmode="numeric">
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="excludeInput">Exclude roll numbers <span class="hint">— absentees, optional. e.g. 7, 19, 33-35</span></label>
+        <input type="text" id="excludeInput" placeholder="e.g. 7, 19, 33-35">
+      </div>
+
+      <p class="pool-count" id="poolCount">Enter a range to begin</p>
+
+      <div class="field">
+        <label>Reveal style</label>
+        <div class="mode-row">
+          <div class="segmented" id="segmented">
+            <button type="button" class="segment active" data-mode="all">All at once</button>
+            <button type="button" class="segment" data-mode="batch">In batches</button>
+          </div>
+          <div class="batch-inline" id="batchInline" hidden>
+            <span>of</span>
+            <input type="number" id="batchSize" min="1" value="8">
+            <span>each</span>
+          </div>
+        </div>
+        <p class="mode-help" id="modeHelp">The full order is revealed in one go.</p>
+      </div>
+
+      <p class="error" id="setupError" hidden></p>
+
+      <button class="btn btn-primary" id="beginBtn">Begin draw</button>
+    </div>
+  </section>
+
+  <!-- REVEAL SCREEN -->
+  <section id="reveal-screen" class="screen">
+    <div class="top-row">
+      <button class="btn btn-ghost" id="newDrawBtn">← New draw</button>
+      <button class="btn btn-ghost" id="muteBtn">Sound: on</button>
+    </div>
+
+    <p class="eyebrow">Now drawing</p>
+
+    <div class="ticket">
+      <p class="ticket-label" id="ticketLabel">Awaiting first draw</p>
+      <div class="flap-row" id="flapRow"></div>
+      <p class="ticket-sub" id="ticketSub"></p>
+    </div>
+
+    <button class="btn btn-primary" id="drawBtn">Draw</button>
+
+    <div class="progress-wrap">
+      <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+      <p class="progress-label" id="progressText">0 / 0</p>
+    </div>
+
+    <h2 class="order-heading">Order of presentation</h2>
+    <div class="slot-grid" id="slotGrid"></div>
+
+    <div class="complete-panel" id="completePanel" hidden>
+      <p>Order complete</p>
+      <div class="complete-actions">
+        <button class="btn btn-ghost" id="copyBtn">Copy order</button>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  const setupScreen = document.getElementById('setup-screen');
+  const revealScreen = document.getElementById('reveal-screen');
+
+  const rollFrom = document.getElementById('rollFrom');
+  const rollTo = document.getElementById('rollTo');
+  const excludeInput = document.getElementById('excludeInput');
+  const poolCountEl = document.getElementById('poolCount');
+  const segmented = document.getElementById('segmented');
+  const batchInline = document.getElementById('batchInline');
+  const batchSizeInput = document.getElementById('batchSize');
+  const modeHelp = document.getElementById('modeHelp');
+  const setupError = document.getElementById('setupError');
+  const beginBtn = document.getElementById('beginBtn');
+
+  const flapRow = document.getElementById('flapRow');
+  const ticketLabel = document.getElementById('ticketLabel');
+  const ticketSub = document.getElementById('ticketSub');
+  const drawBtn = document.getElementById('drawBtn');
+  const progressFill = document.getElementById('progressFill');
+  const progressText = document.getElementById('progressText');
+  const slotGrid = document.getElementById('slotGrid');
+  const completePanel = document.getElementById('completePanel');
+  const newDrawBtn = document.getElementById('newDrawBtn');
+  const muteBtn = document.getElementById('muteBtn');
+  const copyBtn = document.getElementById('copyBtn');
+  const toast = document.getElementById('toast');
+
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  let selectedMode = 'all';
+
+  let state = {
+    order: [],
+    revealedCount: 0,
+    mode: 'all',
+    batchSize: 8,
+    tileWidth: 2
+  };
+
+  let soundOn = true;
+  let audioCtx = null;
+  function ensureAudio(){
+    if(!audioCtx){
+      try{ audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }catch(e){ audioCtx = null; }
+    }
+  }
+  function playClick(vol){
+    if(!soundOn) return;
+    ensureAudio();
+    if(!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(180, audioCtx.currentTime);
+    gain.gain.setValueAtTime(vol||0.045, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.05);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.06);
+  }
+
+  muteBtn.addEventListener('click', () => {
+    soundOn = !soundOn;
+    muteBtn.textContent = soundOn ? 'Sound: on' : 'Sound: off';
+    if(soundOn) ensureAudio();
+  });
+
+  // ---------- Mode segmented control ----------
+  segmented.addEventListener('click', (e) => {
+    const btn = e.target.closest('.segment');
+    if(!btn) return;
+    selectedMode = btn.dataset.mode;
+    segmented.querySelectorAll('.segment').forEach(s => s.classList.toggle('active', s === btn));
+    batchInline.hidden = (selectedMode !== 'batch');
+    modeHelp.textContent = selectedMode === 'batch'
+      ? 'Reveal a fixed number of presenters each time you draw.'
+      : 'The full order is revealed in one go.';
+  });
+
+  // ---------- Pool helpers ----------
+  function parseExclusions(str){
+    const set = new Set();
+    str.split(',').map(s=>s.trim()).filter(Boolean).forEach(part => {
+      if(part.includes('-')){
+        const bits = part.split('-').map(x=>parseInt(x.trim(),10));
+        if(bits.length===2 && !isNaN(bits[0]) && !isNaN(bits[1])){
+          const lo = Math.min(bits[0],bits[1]), hi = Math.max(bits[0],bits[1]);
+          for(let i=lo;i<=hi;i++) set.add(i);
+        }
+      } else {
+        const n = parseInt(part,10);
+        if(!isNaN(n)) set.add(n);
+      }
+    });
+    return set;
+  }
+
+  function buildPool(){
+    const from = parseInt(rollFrom.value,10);
+    const to = parseInt(rollTo.value,10);
+    if(isNaN(from) || isNaN(to)) return { error: 'Enter both ends of the roll number range.' };
+    if(from > to) return { error: '"From" must not be greater than "to".' };
+    const excluded = parseExclusions(excludeInput.value || '');
+    const pool = [];
+    for(let i=from;i<=to;i++){ if(!excluded.has(i)) pool.push(i); }
+    if(pool.length === 0) return { error: 'No presenters remain — check the range and exclusions.' };
+    return { pool, maxVal: to };
+  }
+
+  function updatePoolCount(){
+    const result = buildPool();
+    if(result.error){
+      poolCountEl.textContent = result.error;
+      poolCountEl.className = 'pool-count bad';
+    } else {
+      poolCountEl.textContent = result.pool.length + ' presenter' + (result.pool.length===1?'':'s') + ' in the draw';
+      poolCountEl.className = 'pool-count ready';
+    }
+  }
+  [rollFrom, rollTo, excludeInput].forEach(el => el.addEventListener('input', updatePoolCount));
+
+  function shuffle(arr){
+    const a = arr.slice();
+    for(let i=a.length-1;i>0;i--){
+      const j = Math.floor(Math.random()*(i+1));
+      [a[i],a[j]] = [a[j],a[i]];
+    }
+    return a;
+  }
+
+  function ordinal(n){
+    const s = ["th","st","nd","rd"], v = n%100;
+    return n + (s[(v-20)%10] || s[v] || s[0]);
+  }
+
+  // ---------- Begin draw ----------
+  beginBtn.addEventListener('click', () => {
+    const result = buildPool();
+    if(result.error){
+      setupError.textContent = result.error;
+      setupError.hidden = false;
+      return;
+    }
+    setupError.hidden = true;
+
+    let batchSize = parseInt(batchSizeInput.value,10);
+    if(isNaN(batchSize) || batchSize < 1) batchSize = 8;
+
+    const tileWidth = Math.max(2, String(result.maxVal).length);
+
+    state = {
+      order: shuffle(result.pool),
+      revealedCount: 0,
+      mode: selectedMode,
+      batchSize,
+      tileWidth
+    };
+
+    buildFlapRow(tileWidth);
+    buildSlotGrid(state.order.length);
+    completePanel.hidden = true;
+    ticketLabel.textContent = 'Awaiting first draw';
+    ticketSub.textContent = '';
+    drawBtn.hidden = false;
+    drawBtn.disabled = false;
+    updateDrawButtonLabel();
+    updateProgress();
+
+    setupScreen.classList.remove('active');
+    revealScreen.classList.add('active');
+    window.scrollTo({top:0, behavior: reduceMotion ? 'auto' : 'smooth'});
+  });
+
+  function buildFlapRow(width){
+    flapRow.innerHTML = '';
+    for(let i=0;i<width;i++){
+      const tile = document.createElement('div');
+      tile.className = 'tile';
+      tile.innerHTML = '<span class="digit"></span>';
+      flapRow.appendChild(tile);
+    }
+  }
+
+  function buildSlotGrid(n){
+    slotGrid.innerHTML = '';
+    for(let i=0;i<n;i++){
+      const slot = document.createElement('div');
+      slot.className = 'slot';
+      slot.innerHTML = '<span class="slot-pos">' + ordinal(i+1) + '</span><span class="slot-number empty"></span>';
+      slotGrid.appendChild(slot);
+    }
+  }
+
+  function updateProgress(){
+    progressText.textContent = state.revealedCount + ' / ' + state.order.length;
+    const pct = state.order.length ? (state.revealedCount / state.order.length) * 100 : 0;
+    progressFill.style.width = pct + '%';
+  }
+
+  function updateDrawButtonLabel(){
+    const remaining = state.order.length - state.revealedCount;
+    if(remaining <= 0){
+      drawBtn.hidden = true;
+      completePanel.hidden = false;
+      ticketLabel.textContent = 'Draw finished';
+      return;
+    }
+    if(state.mode === 'all'){
+      drawBtn.textContent = 'Reveal order';
+    } else {
+      const next = Math.min(state.batchSize, remaining);
+      drawBtn.textContent = state.revealedCount === 0
+        ? ('Draw ' + next)
+        : ('Draw next ' + next + ' (' + remaining + ' left)');
+    }
+  }
+
+  // ---------- Split-flap animation ----------
+  function flipTile(tileEl, targetChar){
+    return new Promise(resolve => {
+      if(targetChar === ' '){
+        tileEl.querySelector('.digit').textContent = '';
+        resolve();
+        return;
+      }
+      const steps = reduceMotion ? 1 : (8 + Math.floor(Math.random()*4));
+      let i = 0;
+      const digitEl = tileEl.querySelector('.digit');
+      function tick(){
+        const isLast = i >= steps - 1;
+        digitEl.textContent = isLast ? targetChar : String(Math.floor(Math.random()*10));
+        tileEl.classList.remove('flip');
+        void tileEl.offsetWidth;
+        tileEl.classList.add('flip');
+        if(isLast){
+          playClick(0.045);
+          setTimeout(resolve, 120);
+        } else {
+          const delay = 35 + (i/steps)*110;
+          i++;
+          setTimeout(tick, delay);
+        }
+      }
+      tick();
+    });
+  }
+
+  async function revealOnFlaps(num){
+    const str = String(num).padStart(state.tileWidth, ' ');
+    const tiles = flapRow.children;
+    const promises = [];
+    for(let i=0;i<str.length;i++){
+      promises.push(flipTile(tiles[i], str[i]));
+    }
+    await Promise.all(promises);
+  }
+
+  // ---------- Draw next ----------
+  let animating = false;
+  drawBtn.addEventListener('click', async () => {
+    if(animating) return;
+    const remaining = state.order.length - state.revealedCount;
+    if(remaining <= 0) return;
+
+    const count = state.mode === 'all' ? remaining : Math.min(state.batchSize, remaining);
+    const batch = state.order.slice(state.revealedCount, state.revealedCount + count);
+
+    animating = true;
+    drawBtn.disabled = true;
+
+    const slots = slotGrid.children;
+    const startIndex = state.revealedCount;
+
+    for(let i=0;i<batch.length;i++){
+      const num = batch[i];
+      ticketLabel.textContent = ordinal(startIndex + i + 1) + ' to present';
+      ticketSub.textContent = batch.length > 1 ? ((i+1) + ' of ' + batch.length + ' this turn') : '';
+      await revealOnFlaps(num);
+
+      const slot = slots[startIndex + i];
+      const numEl = slot.querySelector('.slot-number');
+      numEl.textContent = num;
+      numEl.classList.remove('empty');
+      slot.classList.add('revealed');
+      slot.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
+
+      state.revealedCount += 1;
+      updateProgress();
+    }
+
+    updateDrawButtonLabel();
+    drawBtn.disabled = false;
+    animating = false;
+  });
+
+  // ---------- New draw ----------
+  newDrawBtn.addEventListener('click', () => {
+    revealScreen.classList.remove('active');
+    setupScreen.classList.add('active');
+    window.scrollTo({top:0, behavior: reduceMotion ? 'auto' : 'smooth'});
+  });
+
+  // ---------- Copy order ----------
+  copyBtn.addEventListener('click', () => {
+    const lines = state.order.map((num, i) => (i+1) + '. Roll No. ' + num);
+    const text = lines.join('\n');
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(showCopied, showCopied);
+    } else {
+      showCopied();
+    }
+  });
+  function showCopied(){
+    toast.textContent = 'Order copied to clipboard';
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 1800);
+  }
+
+  // ---------- Init ----------
+  updatePoolCount();
+})();
+</script>
+</body>
+</html>
