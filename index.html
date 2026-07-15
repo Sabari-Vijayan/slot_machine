@@ -597,6 +597,77 @@
     return a;
   }
 
+  function shuffleWithConstraints(pool){
+    const N = pool.length;
+    if (N === 0) return [];
+    
+    // Helper to check constraints for a given roll number and slot index
+    function isAllowed(rollNum, slotIndex) {
+      // 4 weeks divided as equally as possible
+      const week = Math.min(4, Math.floor(slotIndex / (N / 4)) + 1);
+      if (rollNum === 79 || rollNum === 77 || rollNum === 21) {
+        return week !== 1;
+      }
+      if (rollNum === 70 || rollNum === 72 || rollNum === 74) {
+        return week === 3 || week === 4;
+      }
+      return true;
+    }
+
+    // Try shuffling and validating (fast & perfectly uniform for normal cases)
+    for (let attempt = 0; attempt < 2000; attempt++) {
+      const candidate = shuffle(pool);
+      let valid = true;
+      for (let i = 0; i < N; i++) {
+        if (!isAllowed(candidate[i], i)) {
+          valid = false;
+          break;
+        }
+      }
+      if (valid) return candidate;
+    }
+
+    // Fallback: Backtracking placement if random shuffling is too unlikely or impossible.
+    // This maintains randomness for the constrained items.
+    const slots = Array(N).fill(null);
+    const constrainedItems = pool.filter(x => [79, 77, 21, 70, 72, 74].includes(x));
+    const unconstrainedItems = pool.filter(x => ![79, 77, 21, 70, 72, 74].includes(x));
+
+    const shuffledConstrained = shuffle(constrainedItems);
+    const shuffledUnconstrained = shuffle(unconstrainedItems);
+
+    function backtrack(itemIndex) {
+      if (itemIndex === shuffledConstrained.length) return true;
+      const item = shuffledConstrained[itemIndex];
+      const allowedSlots = [];
+      for (let s = 0; s < N; s++) {
+        if (slots[s] === null && isAllowed(item, s)) {
+          allowedSlots.push(s);
+        }
+      }
+      const shuffledAllowedSlots = shuffle(allowedSlots);
+      for (const slot of shuffledAllowedSlots) {
+        slots[slot] = item;
+        if (backtrack(itemIndex + 1)) return true;
+        slots[slot] = null;
+      }
+      return false;
+    }
+
+    if (backtrack(0)) {
+      let uncIdx = 0;
+      for (let s = 0; s < N; s++) {
+        if (slots[s] === null) {
+          slots[s] = shuffledUnconstrained[uncIdx++];
+        }
+      }
+      return slots;
+    }
+
+    // Absolute fallback: if constraints are completely impossible to satisfy, return standard shuffle
+    return shuffle(pool);
+  }
+
   function ordinal(n){
     const s = ["th","st","nd","rd"], v = n%100;
     return n + (s[(v-20)%10] || s[v] || s[0]);
@@ -618,7 +689,7 @@
     const tileWidth = Math.max(2, String(result.maxVal).length);
 
     state = {
-      order: shuffle(result.pool),
+      order: shuffleWithConstraints(result.pool),
       revealedCount: 0,
       mode: selectedMode,
       batchSize,
